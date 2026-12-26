@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "PublicLoginConfig": {
+      "title": "PublicLoginConfig",
+      "description": "Non-PII login screen branding and background configuration visible before authentication.",
+      "type": "object",
+      "properties": {
+        "companyName": { "type": "string", "maxLength": 120 },
+        "companyTagline": { "type": "string", "maxLength": 200 },
+        "loginWelcomeTitle": { "type": "string", "maxLength": 140 },
+        "loginWelcomeSubtitle": { "type": "string", "maxLength": 300 },
+        "loginBgPreset": { "type": "string", "maxLength": 40 },
+        "loginBgUrl": { "type": "string", "maxLength": 250000 },
+        "loginLogoUrl": { "type": "string", "maxLength": 200000 },
+        "loginLogoShape": { "type": "string", "enum": ["rounded", "circle"] },
+        "adminNoticeEnabled": { "type": "boolean" },
+        "adminNoticeMessage": { "type": "string", "maxLength": 400 },
+        "loginBgBlur": { "type": "number" },
+        "loginBgOverlay": { "type": "number" },
+        "accentColor": { "type": "string", "maxLength": 30 },
+        "allowRegistrationRequests": { "type": "boolean" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["companyName", "loginBgPreset", "allowRegistrationRequests"]
+    },
+    "GlobalSettings": {
+      "title": "GlobalSettings",
+      "description": "System-wide configuration, company profile, dynamic fields, custom stages, module toggles, and alert rules.",
+      "type": "object",
+      "properties": {
+        "company": { "type": "object" },
+        "annualBudget": { "type": "object" },
+        "rolePermissions": { "type": "object" },
+        "disabledModules": { "type": "array" },
+        "customStages": { "type": "array" },
+        "customOrderFields": { "type": "array" },
+        "globalAlertRules": { "type": "array" },
+        "nextDoSeq": { "type": "number" },
+        "nextOrderSeq": { "type": "number" },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["company", "annualBudget", "rolePermissions"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Protected user account profile bound to Firebase Auth UID with role and approval status.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 160 },
+        "username": { "type": "string", "maxLength": 60 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["مدير عام", "محاسب", "مصمم", "استقبال", "تنفيذ وطباعة", "مندوب توصيل", "عميل"] },
+        "phone": { "type": "string", "maxLength": 30 },
+        "active": { "type": "boolean" },
+        "approved": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "email", "username", "fullName", "role", "active", "approved"]
+    },
+    "StaffDirectoryEntry": {
+      "title": "StaffDirectoryEntry",
+      "description": "Non-PII staff lookup entry used for assigning orders and selecting invoice alert recipients.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["uid", "fullName", "username", "role", "active"]
+    },
+    "RegistrationRequest": {
+      "title": "RegistrationRequest",
+      "description": "Pending membership request submitted by a verified Google user awaiting admin approval.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 60 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "desiredRole": { "type": "string", "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 400 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "reviewedAt": { "type": "string", "maxLength": 40 },
+        "reviewedBy": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["uid", "email", "fullName", "username", "desiredRole", "status", "createdAt"]
+    },
+    "UserInvite": {
+      "title": "UserInvite",
+      "description": "Direct email invitation created by admin allowing pre-authorized Google accounts to auto-join with the assigned role.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 60 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "role": { "type": "string", "enum": ["مدير عام", "محاسب", "مصمم", "استقبال", "تنفيذ وطباعة", "مندوب توصيل", "عميل"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "claimed", "revoked"] },
+        "invitedBy": { "type": "string", "maxLength": 100 },
+        "invitedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "claimedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email", "fullName", "username", "role", "status", "invitedBy", "invitedByUid", "createdAt"]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Printing and design order with pricing, shipping, audit trail, and manager-only stage alert rule.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "maxLength": 60 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "total": { "type": "number" },
+        "deposit": { "type": "number" },
+        "remaining": { "type": "number" },
+        "isAccountClosed": { "type": "boolean" },
+        "invoiceStage": { "type": "string", "enum": ["design_draft", "issued"] },
+        "designImageUrl": { "type": "string", "maxLength": 170000 },
+        "finalDesignImageUrl": { "type": "string", "maxLength": 170000 },
+        "paymentProofUrl": { "type": "string", "maxLength": 170000 },
+        "paymentReference": { "type": "string", "maxLength": 80 },
+        "alertConfig": { "type": "object" },
+        "customFields": { "type": "object" }
+      },
+      "required": ["id", "orderNumber", "status", "customerName", "total", "deposit", "remaining", "isAccountClosed"]
+    },
+    "InvoiceAlert": {
+      "title": "InvoiceAlert",
+      "description": "Real-time targeted notification triggered when an invoice transitions to a configured step.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "customerName": { "type": "string", "maxLength": 120 },
+        "fromStatus": { "type": "string", "maxLength": 60 },
+        "toStatus": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 160 },
+        "message": { "type": "string", "maxLength": 500 },
+        "targetUserId": { "type": "string", "maxLength": 128 },
+        "targetRole": { "type": "string", "maxLength": 60 },
+        "createdBy": { "type": "string", "maxLength": 100 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["stage", "security", "registration", "direct"] },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorRole": { "type": "string", "maxLength": 60 },
+        "eventType": { "type": "string", "maxLength": 60 },
+        "readBy": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "orderId", "orderNumber", "toStatus", "title", "message", "targetUserId", "targetRole", "createdByUid", "createdAt"]
+    },
+    "DiagnosticLog": {
+      "title": "DiagnosticLog",
+      "description": "Self-check and auto-repair log recording detected and resolved data anomalies.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "maxLength": 40 },
+        "issuesFound": { "type": "number" },
+        "issuesFixed": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 600 },
+        "runBy": { "type": "string", "maxLength": 100 },
+        "runByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "kind", "issuesFound", "issuesFixed", "summary", "runByUid", "createdAt"]
+    },
+    "FeatureRequest": {
+      "title": "FeatureRequest",
+      "description": "Market and workflow enhancement backlog item or bug report submitted by staff or admin.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "enum": ["منخفضة", "متوسطة", "عالية", "عاجلة"] },
+        "status": { "type": "string", "enum": ["جديد", "قيد الدراسة", "تم التنفيذ", "مؤجل"] },
+        "description": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 100 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["id", "title", "category", "priority", "status", "createdByUid", "createdAt"]
+    },
+    "UserPresence": {
+      "title": "UserPresence",
+      "description": "Live online status entry showing active staff members and their current page.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "username": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "enum": ["مدير عام", "محاسب", "مصمم", "استقبال", "تنفيذ وطباعة", "مندوب توصيل", "عميل"] },
+        "currentPage": { "type": "string", "maxLength": 40 },
+        "online": { "type": "boolean" },
+        "lastSeenMs": { "type": "number" },
+        "lastSeenAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["uid", "fullName", "username", "role", "currentPage", "online", "lastSeenMs", "lastSeenAt"]
+    },
+    "ActivityLogEntry": {
+      "title": "ActivityLogEntry",
+      "description": "Real-time global activity audit entry visible to all connected staff with exact date and HH:MM:SS time.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "enum": ["إضافة", "تعديل", "حذف", "حالة", "دور", "مالية", "حضور", "نظام"] },
+        "module": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 240 },
+        "details": { "type": "string", "maxLength": 420 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 100 },
+        "actorRole": { "type": "string", "enum": ["مدير عام", "محاسب", "مصمم", "استقبال", "تنفيذ وطباعة", "مندوب توصيل", "عميل"] },
+        "date": { "type": "string", "maxLength": 20 },
+        "time": { "type": "string", "maxLength": 20 },
+        "timestampMs": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "isFinanceOnly": { "type": "boolean" }
+      },
+      "required": ["id", "action", "module", "summary", "actorUid", "actorName", "actorRole", "date", "time", "timestampMs", "createdAt"]
+    },
+    "GenericBusinessRecord": {
+      "title": "GenericBusinessRecord",
+      "description": "Operational entity record (customer, courier, inventory, product, expense, treasury transaction, credit entry, attendance, trash).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id"]
+    }
+  },
+  "firestore": {
+    "/publicConfig/{docId}": {
+      "schema": { "$ref": "#/entities/PublicLoginConfig" },
+      "description": "Public login customization (background, welcome text, company name)."
+    },
+    "/settings/{docId}": {
+      "schema": { "$ref": "#/entities/GlobalSettings" },
+      "description": "Admin-managed system settings, custom stages, custom fields, and alert rules."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile bound to Auth UID with role and approval status."
+    },
+    "/staffDirectory/{uid}": {
+      "schema": { "$ref": "#/entities/StaffDirectoryEntry" },
+      "description": "Non-PII staff directory for assignments and alert recipient selection."
+    },
+    "/registrationRequests/{uid}": {
+      "schema": { "$ref": "#/entities/RegistrationRequest" },
+      "description": "User subscription/join requests awaiting admin approval."
+    },
+    "/userInvites/{inviteId}": {
+      "schema": { "$ref": "#/entities/UserInvite" },
+      "description": "Direct admin email invitations keyed by lowercase email."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Shared printing orders with real-time sync."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared customer records."
+    },
+    "/couriers/{courierId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared couriers and shipping partners."
+    },
+    "/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared raw materials inventory."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared product catalog."
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared operational and material expenses."
+    },
+    "/treasuryTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared cashbox transactions ledger."
+    },
+    "/creditLedger/{entryId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared shop, vendor, and courier deferred credit ledger."
+    },
+    "/attendance/{recordId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Shared employee attendance check-in/check-out records."
+    },
+    "/trash/{itemId}": {
+      "schema": { "$ref": "#/entities/GenericBusinessRecord" },
+      "description": "Soft-deleted records awaiting restore or permanent deletion."
+    },
+    "/alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/InvoiceAlert" },
+      "description": "Real-time invoice stage transition alerts sent to targeted users/roles."
+    },
+    "/diagnosticsLog/{logId}": {
+      "schema": { "$ref": "#/entities/DiagnosticLog" },
+      "description": "System health scan and auto-repair log entries."
+    },
+    "/featureRequests/{reqId}": {
+      "schema": { "$ref": "#/entities/FeatureRequest" },
+      "description": "Workflow enhancement and bug report requests."
+    },
+    "/presence/{uid}": {
+      "schema": { "$ref": "#/entities/UserPresence" },
+      "description": "Live online presence records for active staff."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLogEntry" },
+      "description": "Real-time global activity feed recording every add/edit/delete/status/role/finance/attendance change with date and time."
+    }
+  }
+}

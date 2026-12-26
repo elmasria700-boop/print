@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: "Cairo", sans-serif;
+    --font-body: "Cairo", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-elevated: #f1f5f9;
+    --border-color: #e2e8f0;
+    --ink: #0f172a;
+    --ink-dim: #64748b;
+    --accent: #f59e0b;
+    --accent-glow: rgba(245, 158, 11, 0.14);
+    --success: #10b981;
+    --danger: #f43f5e;
+  }
+
+  .dark {
+    --bg: #0b0f17;
+    --surface: #111827;
+    --surface-elevated: #162032;
+    --border-color: #1e293b;
+    --ink: #f1f5f9;
+    --ink-dim: #94a3b8;
+    --accent: #f59e0b;
+    --accent-glow: rgba(245, 158, 11, 0.15);
+    --success: #10b981;
+    --danger: #f43f5e;
+  }
+
+  html {
+    font-family: var(--font-body);
+    direction: rtl;
+    background-color: var(--bg);
+    color: var(--ink);
+  }
+
+  h1, h2, h3, h4, h5, h6, button, th, label {
+    font-family: var(--font-display);
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.v4-canvas {
+  background-color: var(--bg);
+}
+
+.dark .v4-canvas {
+  background-image: radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.05), transparent 48%);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  direction: ltr;
+  display: inline-block;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.5);
+}
+
+/* Print layout isolation */
+#print-root {
+  display: none;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #print-root,
+  #print-root * {
+    visibility: visible;
+  }
+  #print-root {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0;
+    margin: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

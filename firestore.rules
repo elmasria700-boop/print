@@ -1,0 +1,539 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmailId(id) {
+      return id is string && id.size() >= 5 && id.size() <= 160 && id.matches('^[a-zA-Z0-9._%+\\-]+@[a-zA-Z0-9.\\-]+\\.[a-zA-Z]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isPasswordAuth() {
+      return isSignedIn() && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    function isAuthenticatedMember() {
+      return isVerified() || isPasswordAuth();
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return (isVerified() && request.auth.token.email == 'elmasria700@gmail.com') || (
+        isAuthenticatedMember() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'مدير عام' &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function isActiveStaff() {
+      return isAdmin() || (
+        isAuthenticatedMember() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.active == true
+      );
+    }
+
+    function isFinanceRole() {
+      return isAdmin() || (
+        isActiveStaff() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['مدير عام', 'محاسب']
+      );
+    }
+
+    function isOrderCreator() {
+      return isAdmin() || (
+        isActiveStaff() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['مدير عام', 'استقبال', 'مصمم']
+      );
+    }
+
+    function hasValidPendingInvite(roleVal) {
+      let emailKey = request.auth.token.email.lower();
+      return isAuthenticatedMember() &&
+        exists(/databases/$(database)/documents/userInvites/$(emailKey)) &&
+        get(/databases/$(database)/documents/userInvites/$(emailKey)).data.status == 'pending' &&
+        get(/databases/$(database)/documents/userInvites/$(emailKey)).data.email.lower() == emailKey &&
+        get(/databases/$(database)/documents/userInvites/$(emailKey)).data.role == roleVal;
+    }
+
+    function validStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function validOptionalStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidPublicLoginConfig(data) {
+      return data.keys().hasAll(['companyName', 'loginBgPreset', 'allowRegistrationRequests']) &&
+        data.keys().hasOnly([
+          'companyName', 'companyTagline', 'loginWelcomeTitle', 'loginWelcomeSubtitle',
+          'loginBgPreset', 'loginBgUrl', 'loginBgBlur', 'loginBgOverlay',
+          'loginLogoUrl', 'loginLogoShape',
+          'adminNoticeEnabled', 'adminNoticeMessage',
+          'accentColor', 'allowRegistrationRequests', 'updatedAt'
+        ]) &&
+        validStr(data.companyName, 120) &&
+        validOptionalStr(data, 'companyTagline', 200) &&
+        validOptionalStr(data, 'loginWelcomeTitle', 140) &&
+        validOptionalStr(data, 'loginWelcomeSubtitle', 300) &&
+        validStr(data.loginBgPreset, 40) &&
+        validOptionalStr(data, 'loginBgUrl', 250000) &&
+        validOptionalStr(data, 'loginLogoUrl', 200000) &&
+        (!( 'loginLogoShape' in data ) || data.loginLogoShape in ['rounded', 'circle']) &&
+        (!( 'adminNoticeEnabled' in data ) || data.adminNoticeEnabled is bool) &&
+        validOptionalStr(data, 'adminNoticeMessage', 400) &&
+        validOptionalStr(data, 'accentColor', 30) &&
+        validOptionalStr(data, 'updatedAt', 40) &&
+        data.allowRegistrationRequests is bool &&
+        (!( 'loginBgBlur' in data ) || (data.loginBgBlur is number && data.loginBgBlur >= 0 && data.loginBgBlur <= 40)) &&
+        (!( 'loginBgOverlay' in data ) || (data.loginBgOverlay is number && data.loginBgOverlay >= 0 && data.loginBgOverlay <= 100));
+    }
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'username', 'fullName', 'role', 'active', 'approved']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'username', 'fullName', 'role', 'phone',
+          'active', 'approved', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        validStr(data.email, 160) &&
+        validStr(data.username, 60) &&
+        validStr(data.fullName, 100) &&
+        data.role in ['مدير عام', 'محاسب', 'مصمم', 'استقبال', 'تنفيذ وطباعة', 'مندوب توصيل', 'عميل'] &&
+        validOptionalStr(data, 'phone', 30) &&
+        validOptionalStr(data, 'notes', 300) &&
+        validOptionalStr(data, 'createdAt', 40) &&
+        validOptionalStr(data, 'updatedAt', 40) &&
+        data.active is bool &&
+        data.approved is bool;
+    }
+
+    function isValidStaffDirectory(data, uid) {
+      return data.keys().hasAll(['uid', 'fullName', 'username', 'role', 'active']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'username', 'role', 'active']) &&
+        data.uid == uid &&
+        validStr(data.fullName, 100) &&
+        validStr(data.username, 60) &&
+        data.role in ['مدير عام', 'محاسب', 'مصمم', 'استقبال', 'تنفيذ وطباعة', 'مندوب توصيل', 'عميل'] &&
+        data.active is bool;
+    }
+
+    function isValidRegistrationRequest(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'username', 'desiredRole', 'status', 'createdAt']) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'fullName', 'username', 'phone', 'desiredRole',
+          'note', 'status', 'createdAt', 'reviewedAt', 'reviewedBy'
+        ]) &&
+        data.uid == uid &&
+        validStr(data.email, 160) &&
+        validStr(data.fullName, 100) &&
+        validStr(data.username, 60) &&
+        validOptionalStr(data, 'phone', 30) &&
+        validStr(data.desiredRole, 40) &&
+        validOptionalStr(data, 'note', 400) &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        validStr(data.createdAt, 40) &&
+        validOptionalStr(data, 'reviewedAt', 40) &&
+        validOptionalStr(data, 'reviewedBy', 100);
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['id', 'orderNumber', 'status', 'customerName', 'total', 'deposit', 'remaining', 'isAccountClosed']) &&
+        validStr(data.id, 128) &&
+        validStr(data.orderNumber, 40) &&
+        validStr(data.status, 60) &&
+        validStr(data.customerName, 120) &&
+        data.total is number &&
+        data.deposit is number &&
+        data.remaining is number &&
+        data.isAccountClosed is bool &&
+        (!( 'auditLog' in data ) || (data.auditLog is list && data.auditLog.size() <= 150));
+    }
+
+    function isValidAlert(data) {
+      return data.keys().hasAll(['id', 'orderId', 'orderNumber', 'toStatus', 'title', 'message', 'targetUserId', 'targetRole', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'orderId', 'orderNumber', 'customerName', 'fromStatus', 'toStatus',
+          'title', 'message', 'targetUserId', 'targetRole', 'createdBy',
+          'createdByUid', 'readBy', 'createdAt',
+          'kind', 'actorEmail', 'actorRole', 'eventType'
+        ]) &&
+        validStr(data.id, 128) &&
+        validStr(data.orderId, 128) &&
+        validStr(data.orderNumber, 40) &&
+        validOptionalStr(data, 'customerName', 120) &&
+        validOptionalStr(data, 'fromStatus', 60) &&
+        validStr(data.toStatus, 60) &&
+        validStr(data.title, 160) &&
+        validStr(data.message, 500) &&
+        validStr(data.targetUserId, 128) &&
+        validStr(data.targetRole, 60) &&
+        validOptionalStr(data, 'createdBy', 100) &&
+        data.createdByUid == request.auth.uid &&
+        validStr(data.createdAt, 40) &&
+        (!( 'kind' in data ) || data.kind in ['stage', 'security', 'registration', 'direct']) &&
+        validOptionalStr(data, 'actorEmail', 160) &&
+        validOptionalStr(data, 'actorRole', 60) &&
+        validOptionalStr(data, 'eventType', 60) &&
+        (!( 'readBy' in data ) || (data.readBy is list && data.readBy.size() <= 100));
+    }
+
+    function isValidUserInvite(data, inviteId) {
+      return data.keys().hasAll(['id', 'email', 'fullName', 'username', 'role', 'status', 'createdBy', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'email', 'fullName', 'username', 'phone', 'role',
+          'status', 'createdBy', 'createdByUid', 'createdAt', 'claimedUid', 'claimedAt'
+        ]) &&
+        data.id == inviteId &&
+        validStr(data.email, 160) &&
+        data.email.lower() == inviteId &&
+        validStr(data.fullName, 100) &&
+        validStr(data.username, 60) &&
+        validOptionalStr(data, 'phone', 30) &&
+        data.role in ['مدير عام', 'محاسب', 'مصمم', 'استقبال', 'تنفيذ وطباعة', 'مندوب توصيل', 'عميل'] &&
+        data.status in ['pending', 'claimed', 'revoked'] &&
+        validStr(data.createdBy, 100) &&
+        validStr(data.createdByUid, 128) &&
+        validStr(data.createdAt, 40) &&
+        validOptionalStr(data, 'claimedUid', 128) &&
+        validOptionalStr(data, 'claimedAt', 40);
+    }
+
+    function isValidDiagnosticLog(data) {
+      return data.keys().hasAll(['id', 'kind', 'issuesFound', 'issuesFixed', 'summary', 'runByUid', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'kind', 'issuesFound', 'issuesFixed', 'summary', 'runBy', 'runByUid', 'createdAt']) &&
+        validStr(data.id, 128) &&
+        validStr(data.kind, 40) &&
+        data.issuesFound is number &&
+        data.issuesFixed is number &&
+        validStr(data.summary, 600) &&
+        validOptionalStr(data, 'runBy', 100) &&
+        data.runByUid == request.auth.uid &&
+        validStr(data.createdAt, 40);
+    }
+
+    function isValidFeatureRequest(data) {
+      return data.keys().hasAll(['id', 'title', 'category', 'priority', 'status', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'title', 'category', 'priority', 'status', 'description', 'createdBy', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        validStr(data.id, 128) &&
+        validStr(data.title, 160) &&
+        validStr(data.category, 40) &&
+        data.priority in ['منخفضة', 'متوسطة', 'عالية', 'عاجلة'] &&
+        data.status in ['جديد', 'قيد الدراسة', 'تم التنفيذ', 'مؤجل'] &&
+        validOptionalStr(data, 'description', 1000) &&
+        validOptionalStr(data, 'createdBy', 100) &&
+        validStr(data.createdByUid, 128) &&
+        validStr(data.createdAt, 40) &&
+        validOptionalStr(data, 'updatedAt', 40);
+    }
+
+    function isValidBasicRecord(data) {
+      return data.keys().hasAll(['id']) && validStr(data.id, 128);
+    }
+
+    function isValidPresence(data, uid) {
+      return data.keys().hasAll(['uid', 'fullName', 'username', 'role', 'currentPage', 'online', 'lastSeenMs', 'lastSeenAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'username', 'role', 'currentPage', 'online', 'lastSeenMs', 'lastSeenAt']) &&
+        data.uid == uid &&
+        validStr(data.fullName, 100) &&
+        validStr(data.username, 60) &&
+        data.role in ['مدير عام', 'محاسب', 'مصمم', 'استقبال', 'تنفيذ وطباعة', 'مندوب توصيل', 'عميل'] &&
+        validStr(data.currentPage, 40) &&
+        data.online is bool &&
+        data.lastSeenMs is number &&
+        validStr(data.lastSeenAt, 40);
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll(['id', 'action', 'module', 'summary', 'actorUid', 'actorName', 'actorRole', 'date', 'time', 'timestampMs', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'action', 'module', 'summary', 'details',
+          'actorUid', 'actorName', 'actorRole', 'date', 'time',
+          'timestampMs', 'createdAt', 'isFinanceOnly'
+        ]) &&
+        validStr(data.id, 128) &&
+        data.action in ['إضافة', 'تعديل', 'حذف', 'حالة', 'دور', 'مالية', 'حضور', 'نظام'] &&
+        validStr(data.module, 60) &&
+        validStr(data.summary, 240) &&
+        validOptionalStr(data, 'details', 420) &&
+        validStr(data.actorUid, 128) &&
+        validStr(data.actorName, 100) &&
+        data.actorRole in ['مدير عام', 'محاسب', 'مصمم', 'استقبال', 'تنفيذ وطباعة', 'مندوب توصيل', 'عميل'] &&
+        validStr(data.date, 20) &&
+        validStr(data.time, 20) &&
+        data.timestampMs is number &&
+        validStr(data.createdAt, 40) &&
+        (!( 'isFinanceOnly' in data ) || data.isFinanceOnly is bool);
+    }
+
+    // --- 1. Public Login Customization (no PII) ---
+    match /publicConfig/{docId} {
+      allow get: if isValidId(docId);
+      allow create, update: if isAdmin() && isValidId(docId) && isValidPublicLoginConfig(incoming());
+      allow delete: if false;
+    }
+
+    // --- 2. Global System Settings ---
+    match /settings/{docId} {
+      allow get: if isActiveStaff() && isValidId(docId);
+      allow create, update: if isAdmin() && isValidId(docId);
+      allow delete: if false;
+    }
+
+    // --- 3. Protected User Profiles (PII Isolated) ---
+    match /users/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isValidUserProfile(incoming(), uid) && (
+        isAdmin() ||
+        (
+          isOwner(uid) &&
+          incoming().email.lower() == request.auth.token.email.lower() &&
+          incoming().approved == true &&
+          incoming().active == true &&
+          hasValidPendingInvite(incoming().role)
+        )
+      );
+      allow update: if isValidId(uid) && isValidUserProfile(incoming(), uid) && (
+        isAdmin() ||
+        (
+          isOwner(uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['phone', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(uid) && isAdmin() && uid != request.auth.uid;
+    }
+
+    // --- 4. Non-PII Staff Directory ---
+    match /staffDirectory/{uid} {
+      allow get: if isValidId(uid) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(uid) && isValidStaffDirectory(incoming(), uid) && (
+        isAdmin() ||
+        (isOwner(uid) && incoming().active == true && hasValidPendingInvite(incoming().role))
+      );
+      allow update: if isValidId(uid) && isAdmin() && isValidStaffDirectory(incoming(), uid);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // --- 4b. Pre-Approved Direct Email Invites ---
+    match /userInvites/{inviteId} {
+      allow get: if isValidEmailId(inviteId) && (isAdmin() || (isAuthenticatedMember() && request.auth.token.email.lower() == inviteId));
+      allow list: if isAdmin();
+      allow create: if isValidEmailId(inviteId) && isAdmin() && isValidUserInvite(incoming(), inviteId) &&
+        incoming().createdByUid == request.auth.uid;
+      allow update: if isValidEmailId(inviteId) && isValidUserInvite(incoming(), inviteId) && (
+        isAdmin() ||
+        (
+          isAuthenticatedMember() &&
+          request.auth.token.email.lower() == inviteId &&
+          existing().status == 'pending' &&
+          incoming().status == 'claimed' &&
+          incoming().claimedUid == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'claimedUid', 'claimedAt'])
+        )
+      );
+      allow delete: if isValidEmailId(inviteId) && isAdmin();
+    }
+
+    // --- 5. Registration Requests ---
+    match /registrationRequests/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid) && isAuthenticatedMember() && isOwner(uid) &&
+        isValidRegistrationRequest(incoming(), uid) &&
+        incoming().email == request.auth.token.email &&
+        incoming().status == 'pending';
+      allow update: if isValidId(uid) && isValidRegistrationRequest(incoming(), uid) && (
+        isAdmin() ||
+        (
+          isOwner(uid) &&
+          existing().status == 'pending' &&
+          incoming().status == 'pending' &&
+          incoming().email == existing().email &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'phone', 'desiredRole', 'note'])
+        )
+      );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // --- 6. Orders ---
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(orderId) && isOrderCreator() && isValidOrder(incoming()) &&
+        (isAdmin() || !('alertConfig' in incoming()));
+      allow update: if isValidId(orderId) && isActiveStaff() && isValidOrder(incoming()) && (
+        isAdmin() ||
+        (
+          // Non-admin staff cannot alter manager-only alertConfig
+          !incoming().diff(existing()).affectedKeys().hasAny(['alertConfig']) &&
+          // Only finance roles can close accounts
+          (
+            !incoming().diff(existing()).affectedKeys().hasAny(['isAccountClosed', 'closedBy', 'closedAt', 'deliveryOrderNumber']) ||
+            isFinanceRole()
+          )
+        )
+      );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // --- 7. Shared Operational Collections ---
+    match /customers/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if isValidId(docId) && isActiveStaff() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /couriers/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if isValidId(docId) && isActiveStaff() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /inventory/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if isValidId(docId) && isActiveStaff() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /products/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if isValidId(docId) && isActiveStaff() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /expenses/{docId} {
+      allow get: if isValidId(docId) && isFinanceRole();
+      allow list: if isFinanceRole();
+      allow create, update: if isValidId(docId) && isFinanceRole() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /treasuryTransactions/{docId} {
+      allow get: if isValidId(docId) && isFinanceRole();
+      allow list: if isFinanceRole();
+      allow create: if isValidId(docId) && isFinanceRole() && isValidBasicRecord(incoming());
+      allow update, delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /creditLedger/{docId} {
+      allow get: if isValidId(docId) && isFinanceRole();
+      allow list: if isFinanceRole();
+      allow create, update: if isValidId(docId) && isFinanceRole() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /attendance/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if isValidId(docId) && isActiveStaff() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    match /trash/{docId} {
+      allow get: if isValidId(docId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(docId) && isActiveStaff() && isValidBasicRecord(incoming());
+      allow delete: if isValidId(docId) && isAdmin();
+    }
+
+    // --- 8. Invoice Stage, Security & Registration Alerts ---
+    match /alerts/{alertId} {
+      allow get: if isValidId(alertId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(alertId) && isValidAlert(incoming()) && (
+        isActiveStaff() ||
+        (
+          isSignedIn() &&
+          incoming().kind in ['security', 'registration'] &&
+          incoming().targetRole == 'مدير عام'
+        )
+      );
+      allow update: if isValidId(alertId) && isActiveStaff() && (
+        isAdmin() ||
+        incoming().diff(existing()).affectedKeys().hasOnly(['readBy'])
+      );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    // --- 9. Diagnostics & Auto-Repair Logs ---
+    match /diagnosticsLog/{logId} {
+      allow get: if isValidId(logId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(logId) && isAdmin() && isValidDiagnosticLog(incoming());
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // --- 10. Feature & Improvement Requests ---
+    match /featureRequests/{reqId} {
+      allow get: if isValidId(reqId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(reqId) && isActiveStaff() && isValidFeatureRequest(incoming()) &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().status == 'جديد';
+      allow update: if isValidId(reqId) && isAdmin() && isValidFeatureRequest(incoming());
+      allow delete: if isValidId(reqId) && isAdmin();
+    }
+
+    // --- 11. Live Online Presence ---
+    match /presence/{uid} {
+      allow get: if isValidId(uid) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create, update: if isValidId(uid) && isOwner(uid) && isActiveStaff() && isValidPresence(incoming(), uid);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // --- 12. Real-Time Global Activity Log ---
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isActiveStaff();
+      allow list: if isActiveStaff();
+      allow create: if isValidId(logId) && isActiveStaff() && isValidActivityLog(incoming()) &&
+        incoming().actorUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Startup connectivity check doc (denied safely, still confirms server reachability)
+    match /test/{docId} {
+      allow read, write: if false;
+    }
+  }
+}
